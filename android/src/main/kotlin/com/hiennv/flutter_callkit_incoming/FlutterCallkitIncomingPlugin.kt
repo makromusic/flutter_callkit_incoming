@@ -442,7 +442,13 @@ class FlutterCallkitIncomingPlugin : FlutterPlugin, MethodCallHandler, ActivityA
                 }
 
                 "setAudioRoute" -> {
-                    reply.success(true)
+                    val id = call.argument<String>("id") ?: ""
+                    val speaker = call.argument<Boolean>("speaker") ?: false
+                    val connection = CallkitConnection.find(id)
+                    connection?.setSpeaker(speaker)
+                    // False: Telecom doesn't have the call, so the app's own
+                    // audio decides where it sounds.
+                    reply.success(connection != null)
                 }
 
                 else -> {

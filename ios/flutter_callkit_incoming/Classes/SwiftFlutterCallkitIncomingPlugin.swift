@@ -233,7 +233,8 @@ public class SwiftFlutterCallkitIncomingPlugin: NSObject, FlutterPlugin, CXProvi
             result(true)
             break
         case "setAudioRoute":
-            result(true)
+            // CallKit doesn't route calls: the app's audio session does.
+            result(false)
             break
         default:
             result(FlutterMethodNotImplemented)

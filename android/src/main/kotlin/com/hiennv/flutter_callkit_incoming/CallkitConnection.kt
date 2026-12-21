@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.telecom.CallAudioState
 import android.telecom.Connection
 import android.telecom.DisconnectCause
 import android.telecom.TelecomManager
@@ -229,6 +230,21 @@ class CallkitConnection(
     // -------------------------------------------------------------------------
     // App → Telecom driving helpers (invoked by the plugin's BroadcastReceiver)
     // -------------------------------------------------------------------------
+
+    /**
+     * Move the call to the speaker, or back to the headset or earpiece.
+     *
+     * While Telecom has the call it owns the audio mode, and Android ignores
+     * the speaker choice the app or its audio SDK makes on AudioManager.
+     */
+    fun setSpeaker(on: Boolean) {
+        Log.d(TAG, "setSpeaker id=$callId on=$on")
+        @Suppress("DEPRECATION")
+        setAudioRoute(
+            if (on) CallAudioState.ROUTE_SPEAKER
+            else CallAudioState.ROUTE_WIRED_OR_EARPIECE,
+        )
+    }
 
     /** Mark the call as answered — user accepted via app notification. */
     fun markAccepted() {

@@ -177,6 +177,19 @@ class FlutterCallkitIncoming {
     await _channel.invokeMethod("callConnected", {'id': id});
   }
 
+  /// Move the call to the speaker, or back to the headset or earpiece.
+  /// On iOS, Nothing: the app's audio session routes the call.
+  /// On Android, using Telecom: while it has the call, Android ignores the
+  /// speaker choice of the app or its audio SDK.
+  /// Returns whether the call was moved: false when Telecom doesn't have it.
+  static Future<bool> setSpeaker(String id, {required bool isOn}) async {
+    final moved = await _channel.invokeMethod<bool>(
+      "setAudioRoute",
+      {'id': id, 'speaker': isOn},
+    );
+    return moved ?? false;
+  }
+
   /// End all calls.
   static Future<void> endAllCalls() async {
     await _channel.invokeMethod("endAllCalls");
