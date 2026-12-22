@@ -240,10 +240,21 @@ class CallkitConnection(
     fun setSpeaker(on: Boolean) {
         Log.d(TAG, "setSpeaker id=$callId on=$on")
         @Suppress("DEPRECATION")
-        setAudioRoute(
-            if (on) CallAudioState.ROUTE_SPEAKER
-            else CallAudioState.ROUTE_WIRED_OR_EARPIECE,
-        )
+        setAudioRoute(if (on) CallAudioState.ROUTE_SPEAKER else routeOffSpeaker())
+    }
+
+    /**
+     * Where the call sounds without the speaker: a wired headset, else a
+     * Bluetooth one, else the earpiece. ROUTE_WIRED_OR_EARPIECE alone would
+     * take the call off a connected Bluetooth headset.
+     */
+    @Suppress("DEPRECATION")
+    private fun routeOffSpeaker(): Int {
+        val supported = callAudioState?.supportedRouteMask ?: 0
+        val hasWired = supported and CallAudioState.ROUTE_WIRED_HEADSET != 0
+        val hasBluetooth = supported and CallAudioState.ROUTE_BLUETOOTH != 0
+        if (hasBluetooth && !hasWired) return CallAudioState.ROUTE_BLUETOOTH
+        return CallAudioState.ROUTE_WIRED_OR_EARPIECE
     }
 
     /** Mark the call as answered — user accepted via app notification. */
