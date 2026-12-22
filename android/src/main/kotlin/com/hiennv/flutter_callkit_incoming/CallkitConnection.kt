@@ -63,9 +63,34 @@ class CallkitConnection(
             activeConnections.remove(callId)
         }
 
+        /** Where an outgoing call got to before Telecom created its connection. */
+        enum class EarlyState { DIALING, CONNECTED, ENDED }
+
+        /**
+         * Outgoing calls placed with Telecom that have no connection yet:
+         * Telecom creates it some time after `placeCall`, and the call can
+         * connect or end before that. Without this the change was lost, and
+         * the call stayed dialing in Telecom.
+         */
+        private val placedCalls = ConcurrentHashMap<String, EarlyState>()
+
+        fun markPlaced(callId: String) {
+            placedCalls[callId] = EarlyState.DIALING
+        }
+
+        /** Keeps [state] for the connection of a placed call; no-op for any other. */
+        fun keepEarlyState(callId: String, state: EarlyState) {
+            placedCalls.computeIfPresent(callId) { _, current ->
+                if (current == EarlyState.ENDED) current else state
+            }
+        }
+
+        fun takeEarlyState(callId: String): EarlyState? = placedCalls.remove(callId)
+
         /** For testing / cleanup — release all refs (Connection objects already destroyed by OS). */
         fun clearAll() {
             activeConnections.clear()
+            placedCalls.clear()
         }
 
         fun activeCount(): Int = activeConnections.size

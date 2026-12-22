@@ -3,6 +3,8 @@ package com.hiennv.flutter_callkit_incoming
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.telecom.Connection
 import android.telecom.ConnectionRequest
 import android.telecom.ConnectionService
@@ -96,7 +98,11 @@ class CallkitConnectionService : ConnectionService() {
             return failed("Empty call id")
         }
 
-        Log.d(TAG, "onCreateOutgoingConnection id=$callId callee=${data.nameCaller}")
+        val earlyState = CallkitConnection.takeEarlyState(callId)
+        Log.d(TAG, "onCreateOutgoingConnection id=$callId callee=${data.nameCaller} early=$earlyState")
+        if (earlyState == CallkitConnection.Companion.EarlyState.ENDED) {
+            return Connection.createCanceledConnection()
+        }
 
         val connection = CallkitConnection(applicationContext, callId, callBundle).apply {
             if (data.nameCaller.isNotEmpty()) {
@@ -109,6 +115,12 @@ class CallkitConnectionService : ConnectionService() {
             )
             setDialing()
         }
+        if (earlyState == CallkitConnection.Companion.EarlyState.CONNECTED) {
+            // Once Telecom has the connection, which it gets when this returns.
+            Handler(Looper.getMainLooper()).post {
+                if (connection.state == Connection.STATE_DIALING) connection.markAccepted()
+            }
+        }
         return connection
     }
 
@@ -117,6 +129,9 @@ class CallkitConnectionService : ConnectionService() {
         request: ConnectionRequest?,
     ) {
         super.onCreateOutgoingConnectionFailed(connectionManagerPhoneAccount, request)
+        extractCallBundle(request?.extras)?.let {
+            CallkitConnection.takeEarlyState(Data.fromBundle(it).id)
+        }
         Log.w(TAG, "onCreateOutgoingConnectionFailed")
     }
 

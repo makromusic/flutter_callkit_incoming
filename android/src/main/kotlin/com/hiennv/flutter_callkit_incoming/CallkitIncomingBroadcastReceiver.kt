@@ -191,11 +191,14 @@ class CallkitIncomingBroadcastReceiver : BroadcastReceiver() {
         }
         val address = parsed.handle.ifEmpty { parsed.id }
         try {
+            CallkitConnection.markPlaced(parsed.id)
             telecom.placeCall(Uri.fromParts("tel", address, null), extras)
             Log.d(TAG, "Telecom placeCall id=${parsed.id}")
         } catch (e: SecurityException) {
+            CallkitConnection.takeEarlyState(parsed.id)
             Log.w(TAG, "Telecom placeCall rejected: ${e.message}")
         } catch (e: Exception) {
+            CallkitConnection.takeEarlyState(parsed.id)
             Log.w(TAG, "Telecom placeCall error: ${e.message}")
         }
     }
@@ -207,7 +210,18 @@ class CallkitIncomingBroadcastReceiver : BroadcastReceiver() {
         } catch (e: Exception) {
             null
         } ?: return
-        val conn = CallkitConnection.find(parsed.id) ?: return
+        val conn = CallkitConnection.find(parsed.id)
+        if (conn == null) {
+            when (action) {
+                CallkitConstants.ACTION_CALL_CONNECTED -> CallkitConnection.keepEarlyState(
+                    parsed.id, CallkitConnection.Companion.EarlyState.CONNECTED,
+                )
+                CallkitConstants.ACTION_CALL_ENDED -> CallkitConnection.keepEarlyState(
+                    parsed.id, CallkitConnection.Companion.EarlyState.ENDED,
+                )
+            }
+            return
+        }
         when (action) {
             CallkitConstants.ACTION_CALL_ACCEPT -> conn.markAccepted()
             // Outgoing call answered by the remote side — drive the dialing
