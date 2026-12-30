@@ -375,6 +375,11 @@ class FlutterCallkitIncomingPlugin : FlutterPlugin, MethodCallHandler, ActivityA
                     reply.success(true)
                 }
 
+                "allowMicrophone" -> {
+                    val updated = context?.let { CallkitNotificationService.allowMicrophone(it) }
+                    reply.success(updated ?: false)
+                }
+
                 "endAllCalls" -> {
                     val calls = getDataActiveCalls(context)
                     calls.forEach {

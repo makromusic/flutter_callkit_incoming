@@ -190,6 +190,18 @@ class FlutterCallkitIncoming {
     return moved ?? false;
   }
 
+  /// Keep the microphone on in the background, for a call during which the
+  /// user allowed it. Call it while the app is on screen, once it is allowed.
+  /// On iOS, Nothing: the app's audio session keeps it on.
+  /// On Android, the ongoing call's service says it uses the microphone,
+  /// which it can't when it starts without the permission.
+  /// Returns whether the call was updated: false when there is no such call,
+  /// or it has the microphone already.
+  static Future<bool> allowMicrophone() async {
+    final updated = await _channel.invokeMethod<bool>("allowMicrophone");
+    return updated ?? false;
+  }
+
   /// End all calls.
   static Future<void> endAllCalls() async {
     await _channel.invokeMethod("endAllCalls");

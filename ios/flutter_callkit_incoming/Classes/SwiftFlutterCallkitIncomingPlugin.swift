@@ -235,6 +235,10 @@ public class SwiftFlutterCallkitIncomingPlugin: NSObject, FlutterPlugin, CXProvi
             // CallKit doesn't route calls: the app's audio session does.
             result(false)
             break
+        case "allowMicrophone":
+            // The app's audio session keeps the microphone on.
+            result(false)
+            break
         default:
             result(FlutterMethodNotImplemented)
         }

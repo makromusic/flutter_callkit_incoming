@@ -21,6 +21,7 @@ class CallkitNotificationService : Service() {
     companion object {
 
         private const val TAG = "CallkitNotificationService"
+        private const val ACTION_ALLOW_MICROPHONE = "ALLOW_MICROPHONE"
 
         private val ActionForeground = listOf(
             CallkitConstants.ACTION_CALL_START,
@@ -46,6 +47,27 @@ class CallkitNotificationService : Service() {
             }
         }
 
+        /** The service while it runs. */
+        private var running: CallkitNotificationService? = null
+
+        /**
+         * Lets the running call use the microphone in the background, after the user
+         * allowed it during the call: the service only says it uses the microphone if
+         * that was allowed when it started, and Android mutes it off screen otherwise.
+         * Call it while the app is on screen: Android refuses it in the background.
+         * Goes through startService, which is where Android 11 checks that.
+         * Returns whether there was a call to update.
+         */
+        fun allowMicrophone(context: Context): Boolean {
+            val service = running ?: return false
+            if (!service.needsMicrophoneType()) return false
+            context.startService(
+                Intent(context, CallkitNotificationService::class.java)
+                    .setAction(ACTION_ALLOW_MICROPHONE)
+            )
+            return true
+        }
+
         fun stopService(context: Context) {
             val intent = Intent(context, CallkitNotificationService::class.java)
             context.stopService(intent)
@@ -59,8 +81,12 @@ class CallkitNotificationService : Service() {
     }
 
 
+    /** What the service shows as its own notification. */
+    private var shown: Pair<Int, Notification>? = null
+
     override fun onCreate() {
         super.onCreate()
+        running = this
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -100,6 +126,8 @@ class CallkitNotificationService : Service() {
                             }
                         }
                 }
+
+                ACTION_ALLOW_MICROPHONE -> addMicrophoneType()
 
                 null -> {
                     // OS restarted the service after kill (START_STICKY with null intent).
@@ -211,6 +239,7 @@ class CallkitNotificationService : Service() {
     }
 
     private fun startForeground(notificationId: Int, notification: Notification, isVideo: Boolean) {
+        shown = notificationId to notification
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             var mask = ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -232,11 +261,34 @@ class CallkitNotificationService : Service() {
         }
     }
 
+    private fun needsMicrophoneType(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                shown != null &&
+                foregroundServiceType and ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE == 0 &&
+                isPermissionGranted(Manifest.permission.RECORD_AUDIO)
+
+    private fun addMicrophoneType() {
+        val (id, first) = shown ?: return stopSelf()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !needsMicrophoneType()) return
+        // The one on screen, so a connected call's timer goes on. It isn't listed when
+        // the user turned notifications off.
+        val current = getSystemService(NotificationManager::class.java)
+            ?.activeNotifications
+            ?.firstOrNull { it.id == id && it.tag == null }
+            ?.notification
+        startForeground(
+            id,
+            current ?: first,
+            foregroundServiceType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        )
+    }
+
     private fun isPermissionGranted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
 
     override fun onDestroy() {
+        if (running === this) running = null
         super.onDestroy()
         // Don't destroy the notification manager here as it's shared across the app
         // The plugin will handle cleanup when all engines are detached
